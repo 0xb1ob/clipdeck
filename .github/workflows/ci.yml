@@ -1,0 +1,39 @@
+name: macOS
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Test and build Clipdeck
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check toolchain and bundle metadata
+        run: |
+          swift --version
+          xcodebuild -version
+          plutil -lint Resources/Info.plist
+      - name: Run tests with isolated pasteboards
+        run: swift test
+      - name: Build and verify the release bundle
+        env:
+          SIGN_IDENTITY: '-'
+        run: |
+          ./Scripts/build.sh
+          test -x dist/Clipdeck.app/Contents/MacOS/Clipdeck
+          test -s dist/Clipdeck.app/Contents/Resources/Clipdeck.icns
+          codesign --verify --strict --verbose=2 dist/Clipdeck.app

@@ -1,0 +1,42 @@
+name: Bug report
+description: Report a problem with copying, searching, pasting or running Clipdeck.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use invented examples. Remove private clips, file paths, account names and secrets from screenshots or logs. For security concerns, read the [security policy](https://github.com/0xb1ob/paste-clipboard/blob/master/SECURITY.md).
+  - type: input
+    id: environment
+    attributes:
+      label: macOS version and Mac model or chip
+      placeholder: macOS 15.4, Apple M2
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Clipdeck version or commit
+      description: For a local build, run `git rev-parse --short HEAD` in the checkout.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the source and destination apps if relevant.
+      placeholder: |
+        1. Copy "first" and "second" in TextEdit.
+        2. Open Clipdeck with ⇧⌘V and choose "first".
+        3. Press Return.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: access
+    attributes:
+      label: Direct paste status
+      description: For paste issues, copy the status line from Clipdeck Settings → General.

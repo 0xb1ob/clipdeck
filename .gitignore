@@ -1,0 +1,31 @@
+# SwiftPM, Xcode and local app packages
+.build/
+.swiftpm/
+DerivedData/
+dist/
+*.app/
+*.dSYM/
+*.xcarchive/
+*.xcresult/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+
+# Local signing material and developer settings
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.provisionprofile
+*.mobileprovision
+*.keychain-db
+
+# Local clipboard databases, journals and debug output
+*.sqlite*
+*.db
+*.db-*
+*.log

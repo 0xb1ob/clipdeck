@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security and privacy
+    url: https://github.com/0xb1ob/paste-clipboard/blob/master/SECURITY.md
+    about: Read this before reporting a potential data leak or security problem.
