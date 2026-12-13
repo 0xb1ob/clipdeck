@@ -47,12 +47,12 @@ The demo uses sample clips, an in-memory database, a private pasteboard and sepa
 ### First paste
 
 1. Click **Start Saving Copies**. Clipdeck ignores the existing clipboard. Allow clipboard access if macOS asks.
-2. Copy two different pieces of text. A soft chime confirms each save. Place your cursor in a text field, press **⇧⌘V** and select the older card.
+2. Copy two different pieces of text. A short sound confirms each save. Place your cursor in a text field, press **⇧⌘V** and select the older card.
 3. Press **Return**. For direct paste, grant Clipdeck access under **System Settings → Privacy & Security → Device Control and Data Access** or **Accessibility**, depending on your macOS version. This is a broad system permission. Without it, the clip is ready to paste manually with **⌘V**.
 
 Click the stacked cards icon in the menu bar to open the shelf. Right-click it to pause recording, change the shortcut, enable launch at login, clear unpinned history or quit.
 
-To mute the chime, turn off **Settings → General → Play a sound when a copy is saved**. Skipped copies and pastes from the shelf stay silent.
+The default copy sound is **Frog**. Choose a different **Copy sound** in **Settings → General**. Selecting a sound plays it once. Click **Preview** to hear it again. Turn off **Play a sound when a copy is saved** to mute it without losing your choice. Skipped copies and pastes from the shelf stay silent.
 
 ### Find and reuse clips
 

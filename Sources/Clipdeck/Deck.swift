@@ -5,6 +5,12 @@ enum Shortcut: String, CaseIterable {
     case shift = "⇧⌘V", option = "⌥⌘V", control = "⌃⌘V", both = "⌃⌥V", disabled = "Menu bar only"
 }
 
+enum CopySound: String, CaseIterable {
+    case basso = "Basso", blow = "Blow", bottle = "Bottle", frog = "Frog", funk = "Funk"
+    case glass = "Glass", hero = "Hero", morse = "Morse", ping = "Ping", pop = "Pop"
+    case purr = "Purr", sosumi = "Sosumi", submarine = "Submarine", tink = "Tink"
+}
+
 enum Detail {
     case welcome
     case settings
@@ -63,6 +69,7 @@ final class Deck: ObservableObject {
     @Published var denied = false
     @Published var direct: Bool { didSet { defaults.set(direct, forKey: "direct") } }
     @Published var soundOnCopy: Bool { didSet { defaults.set(soundOnCopy, forKey: "soundOnCopy") } }
+    @Published var copySound: CopySound { didSet { defaults.set(copySound.rawValue, forKey: "copySound") } }
     @Published var message: String?
     private var messageTask: Task<Void, Never>?
     private let thumbnails = NSCache<NSString, NSImage>()
@@ -77,6 +84,7 @@ final class Deck: ObservableObject {
         paused = defaults.bool(forKey: "paused")
         direct = defaults.bool(forKey: "direct")
         soundOnCopy = defaults.bool(forKey: "soundOnCopy")
+        copySound = CopySound(rawValue: defaults.string(forKey: "copySound") ?? "") ?? .frog
         shortcut = Shortcut(rawValue: defaults.string(forKey: "shortcut") ?? "") ?? .shift
         excluded = defaults.stringArray(forKey: "excluded") ?? []
         history.retention = retention
@@ -112,10 +120,10 @@ final class Deck: ObservableObject {
         catch { report(error.localizedDescription); return false }
     }
 
-    func capture(from origin: Origin, playSound: () -> Void) throws -> String? {
+    func capture(from origin: Origin, playSound: (CopySound) -> Void) throws -> String? {
         guard !demo, let payload = try clipboard.poll(from: origin) else { return nil }
         let id = try history.save(payload, from: origin)
-        if soundOnCopy { playSound() }
+        if soundOnCopy { playSound(copySound) }
         return id
     }
 

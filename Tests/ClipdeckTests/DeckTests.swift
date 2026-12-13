@@ -22,8 +22,9 @@ final class DeckTests: XCTestCase {
             let source = Clipboard(board)
             let history = deck.history
             var sounds = 0
-            func play() {
+            func play(_ sound: CopySound) {
                 XCTAssertEqual(try? history.clips().first?.summary, "hello")
+                XCTAssertEqual(sound, .frog)
                 sounds += 1
             }
             XCTAssertTrue(deck.soundOnCopy)
@@ -52,12 +53,35 @@ final class DeckTests: XCTestCase {
     @MainActor
     func testMutingCopiesPersistsWithoutDisablingCapture() async throws {
         try withDeck { deck, board in
+            deck.copySound = .pop
             deck.soundOnCopy = false
             let reopened = Deck(history: deck.history, clipboard: Clipboard(board), defaults: deck.defaults)
             XCTAssertFalse(reopened.soundOnCopy)
+            XCTAssertEqual(reopened.copySound, .pop)
             try Clipboard(board).write([Payload(text: "quiet")], plain: false)
-            let id = try reopened.capture(from: .unknown) { XCTFail("Muted copy played a sound") }
+            let id = try reopened.capture(from: .unknown) { _ in XCTFail("Muted copy played a sound") }
             XCTAssertEqual(try reopened.history.payload(for: XCTUnwrap(id)).text, "quiet")
+            reopened.soundOnCopy = true
+            var played: [CopySound] = []
+            try Clipboard(board).write([Payload(text: "first")], plain: false)
+            _ = try reopened.capture(from: .unknown) { played.append($0) }
+            reopened.copySound = .glass
+            try Clipboard(board).write([Payload(text: "second")], plain: false)
+            _ = try reopened.capture(from: .unknown) { played.append($0) }
+            XCTAssertEqual(played, [.pop, .glass])
+        }
+    }
+
+    @MainActor
+    func testCopySoundOptionsAndInvalidPreferenceFallback() async throws {
+        for choice in CopySound.allCases {
+            let sound = try XCTUnwrap(NSSound(named: choice.rawValue), choice.rawValue)
+            XCTAssertGreaterThan(sound.duration, 0)
+        }
+        try withDeck { deck, board in
+            deck.defaults.set("Unknown sound", forKey: "copySound")
+            let reopened = Deck(history: deck.history, clipboard: Clipboard(board), defaults: deck.defaults)
+            XCTAssertEqual(reopened.copySound, .frog)
         }
     }
 

@@ -37,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var fallbackNotice: Task<Void, Never>?
     private var status: NSStatusItem!
     private lazy var hotKey = HotKey { [weak self] in self?.toggle() }
-    private lazy var copySound = NSSound(named: "Tink")
+    private var playingSound: NSSound?
     private var timer: Timer?
     private var monitor: Any?
     private var lastPruned = Date()
@@ -204,11 +204,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    private func playCopySound() {
-        guard let copySound else { return }
-        copySound.volume = 0.4
-        copySound.currentTime = 0
-        if !copySound.isPlaying { copySound.play() }
+    func playCopySound(_ choice: CopySound) {
+        if playingSound?.name != choice.rawValue {
+            playingSound?.stop()
+            playingSound = NSSound(named: choice.rawValue)
+        }
+        guard let sound = playingSound else { return }
+        sound.volume = 0.4
+        sound.currentTime = 0
+        if !sound.isPlaying { sound.play() }
     }
 
     @objc private func toggle() {

@@ -149,6 +149,21 @@ private struct SettingsView: View {
             }
             Toggle("Pause recording", isOn: $deck.paused)
             Toggle("Play a sound when a copy is saved", isOn: $deck.soundOnCopy).disabled(deck.demo)
+            HStack {
+                Text("Copy sound")
+                Spacer()
+                Picker("Copy sound", selection: $deck.copySound) {
+                    ForEach(CopySound.allCases, id: \.self) { sound in
+                        Text(sound.rawValue).tag(sound)
+                    }
+                }
+                .labelsHidden().frame(width: 166)
+                .onChange(of: deck.copySound) { _, sound in deck.controller?.playCopySound(sound) }
+                Button("Preview", systemImage: "play.fill") {
+                    deck.controller?.playCopySound(deck.copySound)
+                }
+            }
+            .disabled(!deck.soundOnCopy || deck.demo)
             Toggle("Launch at login", isOn: Binding(get: { launch }, set: setLogin)).disabled(deck.demo)
             if launchApproval {
                 Button("Review Login Items…") { SMAppService.openSystemSettingsLoginItems() }
