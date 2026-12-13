@@ -7,6 +7,7 @@
   Press <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>V</kbd>, find a clip and press <kbd>Return</kbd> to paste.
 </p>
 <p align="center">
+  <a href="https://github.com/0xb1ob/clipdeck/releases/tag/v1.0.0-beta.1"><strong>Download beta</strong></a> ·
   <a href="#install">Install</a> ·
   <a href="#shortcuts">Shortcuts</a> ·
   <a href="#privacy">Privacy</a> ·
@@ -20,29 +21,13 @@ Copy a link, a screenshot and a note in a row. Clipdeck keeps all three on your 
 
 ## Install
 
-Clipdeck runs on **macOS 14 or later**. To build it from source, install Xcode with the macOS 15.4 SDK or newer.
+**Clipdeck 1.0.0 Beta 1** requires **Apple silicon** and **macOS 14 or later**.
 
-```sh
-git clone https://github.com/0xb1ob/paste-clipboard.git
-cd paste-clipboard
-./Scripts/build.sh
-open -R dist/Clipdeck.app
-```
+1. Download `Clipdeck-1.0.0-macOS-arm64.zip` and its `.sha256` file from the [beta release](https://github.com/0xb1ob/clipdeck/releases/tag/v1.0.0-beta.1). The app is ad hoc signed and **not notarized**. If macOS blocks it, review [Apple’s guidance](https://support.apple.com/en-us/102445) or [build from source](#build-from-source).
+2. In the folder containing both files, run `shasum -a 256 -c Clipdeck-1.0.0-macOS-arm64.zip.sha256` in Terminal. Check that it prints `OK`.
+3. Quit any running copy of Clipdeck. Unzip the archive, move **Clipdeck.app** to Applications and open it.
 
-Finder selects the built app. Move it to your Applications folder before opening it so macOS permissions refer to a stable location. The build script signs the app locally for your Mac. It does not notarize it for distribution.
-
-<details>
-<summary>Try the demo without recording your clipboard</summary>
-
-Before moving the app, run the following from the repository root. Quit any running copy of Clipdeck first.
-
-```sh
-open dist/Clipdeck.app --args --demo
-```
-
-The demo uses sample clips, an in-memory database, a private pasteboard and separate preferences. Recording, global shortcuts, direct paste and login registration are disabled.
-
-</details>
+Clipboard history is stored locally and **unencrypted**. Review the [privacy settings](#privacy) before you start saving copies.
 
 ### First paste
 
@@ -112,6 +97,32 @@ Clearing unpinned history leaves pins and the system clipboard alone. See [Secur
 The build script uses `SIGN_IDENTITY` when set, otherwise it looks for a single valid Apple Development identity in the local keychain. With no unique match, it uses ad hoc signing. Set `SIGN_IDENTITY=-` to request ad hoc signing explicitly.
 
 Use the same development identity across builds to keep a stable [code signing requirement](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements/). With an ad hoc signature, rebuilding can invalidate previous permission grants.
+
+</details>
+
+## Build from source
+
+Install Xcode with the macOS 15.4 SDK or newer.
+
+```sh
+git clone https://github.com/0xb1ob/clipdeck.git
+cd clipdeck
+./Scripts/build.sh
+open -R dist/Clipdeck.app
+```
+
+Finder selects the built app. Move it to your Applications folder before opening it so macOS permissions refer to a stable location. The build script signs the app locally for your Mac. It does not notarize it for distribution.
+
+<details>
+<summary>Try the demo without recording your clipboard</summary>
+
+Before moving the app, run the following from the repository root. Quit any running copy of Clipdeck first.
+
+```sh
+open dist/Clipdeck.app --args --demo
+```
+
+The demo uses sample clips, an in-memory database, a private pasteboard and separate preferences. Recording, global shortcuts, direct paste and login registration are disabled.
 
 </details>
 

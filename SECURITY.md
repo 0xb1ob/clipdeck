@@ -2,7 +2,7 @@
 
 ## Report a vulnerability
 
-Use **Report a vulnerability** on the [Security Advisories page](https://github.com/0xb1ob/paste-clipboard/security/advisories) when that option is available. If it is missing, open an issue titled **Private security contact requested** and ask for a private channel. Keep technical details out of the public issue.
+Use **Report a vulnerability** on the [Security Advisories page](https://github.com/0xb1ob/clipdeck/security/advisories) when that option is available. If it is missing, open an issue titled **Private security contact requested** and ask for a private channel. Keep technical details out of the public issue.
 
 In a private report, include the affected commit, macOS version, expected behavior and the steps needed to reproduce the problem with invented data. Explain which clips or apps could be affected.
 

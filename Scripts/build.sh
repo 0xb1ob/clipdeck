@@ -15,6 +15,7 @@ mkdir -p "$icons" "$app/Contents/MacOS" "$app/Contents/Resources"
 swift Scripts/Icon.swift "$icons"
 iconutil -c icns "$icons" -o "$app/Contents/Resources/Clipdeck.icns"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+cp LICENSE "$app/Contents/Resources/LICENSE"
 install -m 755 "$binary" "$app/Contents/MacOS/Clipdeck"
 # A new ad hoc code hash on every rebuild can invalidate macOS privacy grants.
 # Use a stable local development identity when there is exactly one choice.

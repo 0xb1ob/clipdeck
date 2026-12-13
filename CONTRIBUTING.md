@@ -34,3 +34,7 @@ Demo mode uses sample cards, a private pasteboard, in-memory history and separat
 - Use synthetic data in screenshots and bug reports. Follow [the security policy](SECURITY.md) for suspected vulnerabilities.
 
 To regenerate the README screenshot from the demo shelf, run `CLIPDECK_PREVIEW="$PWD/Docs/Clipdeck.png" swift test --filter PreviewTests`. The icon in `Docs/Icon.png` comes from `.build/Clipdeck.iconset/icon_128x128@2x.png` after a build.
+
+## Package a beta
+
+Run `./Scripts/package-release.sh` on an Apple silicon Mac to package the current commit, or pass a tag or commit as the first argument. The script builds from a clean Git archive and writes a ZIP and matching SHA-256 file to `dist/`. It verifies the extracted app and leaves your installed copy alone. The beta is ad hoc signed and has no Apple notarization.
