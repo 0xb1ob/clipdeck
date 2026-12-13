@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var fallbackNotice: Task<Void, Never>?
     private var status: NSStatusItem!
     private lazy var hotKey = HotKey { [weak self] in self?.toggle() }
+    private lazy var copySound = NSSound(named: "Tink")
     private var timer: Timer?
     private var monitor: Any?
     private var lastPruned = Date()
@@ -198,10 +199,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let app = NSWorkspace.shared.frontmostApplication
         let origin = Origin(name: app?.localizedName ?? "Clipboard", bundleID: app?.bundleIdentifier ?? "")
         deck.perform {
-            guard let payload = try deck.clipboard.poll(from: origin) else { return }
-            let id = try deck.history.save(payload, from: origin)
+            guard let id = try deck.capture(from: origin, playSound: playCopySound) else { return }
             if shelf.isVisible { deck.refresh(preferred: id) }
         }
+    }
+
+    private func playCopySound() {
+        guard let copySound else { return }
+        copySound.volume = 0.4
+        copySound.currentTime = 0
+        if !copySound.isPlaying { copySound.play() }
     }
 
     @objc private func toggle() {

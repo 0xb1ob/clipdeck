@@ -17,6 +17,51 @@ final class DeckTests: XCTestCase {
     }
 
     @MainActor
+    func testSoundFollowsEachSuccessfulCopy() async throws {
+        try withDeck { deck, board in
+            let source = Clipboard(board)
+            let history = deck.history
+            var sounds = 0
+            func play() {
+                XCTAssertEqual(try? history.clips().first?.summary, "hello")
+                sounds += 1
+            }
+            XCTAssertTrue(deck.soundOnCopy)
+            for count in 1...2 {
+                try source.write([Payload(text: "hello")], plain: false)
+                XCTAssertNotNil(try deck.capture(from: .unknown, playSound: play))
+                XCTAssertNil(try deck.capture(from: .unknown, playSound: play))
+                XCTAssertEqual(sounds, count)
+            }
+            deck.show()
+            XCTAssertEqual(deck.clips.count, 1)
+            deck.deliver(deck.selected)
+            XCTAssertNil(try deck.capture(from: .unknown, playSound: play))
+            deck.paused = true
+            try source.write([Payload(text: "paused")], plain: false)
+            XCTAssertNil(try deck.capture(from: .unknown, playSound: play))
+            deck.paused = false
+            deck.excluded = ["private.app"]
+            try source.write([Payload(text: "excluded")], plain: false)
+            let excluded = Origin(name: "Private", bundleID: "private.app")
+            XCTAssertNil(try deck.capture(from: excluded, playSound: play))
+            XCTAssertEqual(sounds, 2)
+        }
+    }
+
+    @MainActor
+    func testMutingCopiesPersistsWithoutDisablingCapture() async throws {
+        try withDeck { deck, board in
+            deck.soundOnCopy = false
+            let reopened = Deck(history: deck.history, clipboard: Clipboard(board), defaults: deck.defaults)
+            XCTAssertFalse(reopened.soundOnCopy)
+            try Clipboard(board).write([Payload(text: "quiet")], plain: false)
+            let id = try reopened.capture(from: .unknown) { XCTFail("Muted copy played a sound") }
+            XCTAssertEqual(try reopened.history.payload(for: XCTUnwrap(id)).text, "quiet")
+        }
+    }
+
+    @MainActor
     func testSearchScopeRangeSelectionAndDelivery() async throws {
         try withDeck { deck, board in
             for string in ["first", "#BBE", "third", "fourth"] {

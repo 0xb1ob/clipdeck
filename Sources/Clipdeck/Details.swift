@@ -148,6 +148,7 @@ private struct SettingsView: View {
                 Text("This shortcut is in use. Choose another one.").foregroundStyle(.orange)
             }
             Toggle("Pause recording", isOn: $deck.paused)
+            Toggle("Play a sound when a copy is saved", isOn: $deck.soundOnCopy).disabled(deck.demo)
             Toggle("Launch at login", isOn: Binding(get: { launch }, set: setLogin)).disabled(deck.demo)
             if launchApproval {
                 Button("Review Login Items…") { SMAppService.openSystemSettingsLoginItems() }

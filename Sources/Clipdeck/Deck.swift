@@ -62,6 +62,7 @@ final class Deck: ObservableObject {
     @Published var pasteAccess = PasteAccess.unavailable
     @Published var denied = false
     @Published var direct: Bool { didSet { defaults.set(direct, forKey: "direct") } }
+    @Published var soundOnCopy: Bool { didSet { defaults.set(soundOnCopy, forKey: "soundOnCopy") } }
     @Published var message: String?
     private var messageTask: Task<Void, Never>?
     private let thumbnails = NSCache<NSString, NSImage>()
@@ -71,10 +72,11 @@ final class Deck: ObservableObject {
         self.clipboard = clipboard
         self.defaults = defaults
         self.demo = demo
-        defaults.register(defaults: ["count": 500, "days": 0, "direct": true])
+        defaults.register(defaults: ["count": 500, "days": 0, "direct": true, "soundOnCopy": true])
         retention = Retention(count: defaults.integer(forKey: "count"), days: defaults.integer(forKey: "days"))
         paused = defaults.bool(forKey: "paused")
         direct = defaults.bool(forKey: "direct")
+        soundOnCopy = defaults.bool(forKey: "soundOnCopy")
         shortcut = Shortcut(rawValue: defaults.string(forKey: "shortcut") ?? "") ?? .shift
         excluded = defaults.stringArray(forKey: "excluded") ?? []
         history.retention = retention
@@ -108,6 +110,13 @@ final class Deck: ObservableObject {
     func perform(_ operation: () throws -> Void) -> Bool {
         do { try operation(); return true }
         catch { report(error.localizedDescription); return false }
+    }
+
+    func capture(from origin: Origin, playSound: () -> Void) throws -> String? {
+        guard !demo, let payload = try clipboard.poll(from: origin) else { return nil }
+        let id = try history.save(payload, from: origin)
+        if soundOnCopy { playSound() }
+        return id
     }
 
     func refresh(reset: Bool = false, preferred: String? = nil) {
