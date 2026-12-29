@@ -47,6 +47,14 @@ The default copy sound is **Frog**. Choose a different **Copy sound** in **Setti
 - **Preserve formatting** with Return or use Shift-Return for plain text. Clipdeck retains supplied RTF and HTML when available. Editing a clip saves it as plain text.
 - **Reuse files** by reference. Moving or deleting the originals can break their links. Dragging a group of files as one card provides their paths as text.
 
+### Mikrofon dictation
+
+The current source supports direct imports from [Mikrofon](https://github.com/0xb1ob/mikrofon). Build and install both apps with the same signing team or sign both ad hoc. Finish Clipdeck setup, then turn on **Mikrofon → Settings → Delivery → Save to Clipdeck**. This feature needs a newer build than Beta 1.
+
+Each finished dictation goes to the **Microphone** pinboard, even if you move the cursor away. Mikrofon can open the board from its menu. Direct imports leave the system clipboard untouched and make no copy sound. Repeating the same phrase creates a separate card for each turn.
+
+Clipdeck can receive pins with its shelf closed or when the menu bar app is quit. Pause recording or exclude Mikrofon under **Settings → Privacy** to block new imports. To stop saving them at the source, switch off **Save to Clipdeck** in Mikrofon. Pins stay in the local database until removed.
+
 ## Shortcuts
 
 | Keys | Action |

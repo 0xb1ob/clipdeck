@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var sandboxBoard: NSPasteboard?
     private var focusAtEnd = false
     private var lastBundle = ""
+    private var openMicrophoneOnLaunch = false
 
     private var started: Bool { deck.demo || deck.defaults.bool(forKey: "started") }
     private var screen: NSScreen? {
@@ -94,7 +95,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if started { start() } else { present(.welcome) }
         if demo { showShelf() }
+        else if started && openMicrophoneOnLaunch { showMicrophone() }
         else if started && CommandLine.arguments.contains("--settings") { present(.settings) }
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard urls.contains(where: { $0.absoluteString == "clipdeck://pinboard/microphone" }) else { return }
+        guard deck != nil else { openMicrophoneOnLaunch = true; return }
+        if started && !deck.demo { showMicrophone() }
+    }
+
+    private func showMicrophone() {
+        guard !detailPanel.isVisible, !modal else { return }
+        showShelf()
+        if let board = deck.boards.first(where: { $0.name.caseInsensitiveCompare("Microphone") == .orderedSame }) {
+            deck.show(.board(board.id))
+        } else {
+            deck.report("Microphone appears after your first saved dictation.")
+        }
+    }
+
+    @objc private func dictationImported(_ notification: Notification) {
+        if shelf.isVisible { deck.refresh() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -103,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        DistributedNotificationCenter.default().removeObserver(self)
         timer?.invalidate()
         if let monitor { NSEvent.removeMonitor(monitor) }
         sandboxBoard?.releaseGlobally()
@@ -117,6 +140,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func start() {
         guard !deck.demo else { return }
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(dictationImported(_:)), name: DictationImport.changed, object: nil)
         deck.clipboard.discardPending()
         let front = NSWorkspace.shared.frontmostApplication
         lastBundle = front?.bundleIdentifier ?? ""

@@ -15,3 +15,9 @@ Clipdeck saves history in a local SQLite database under `~/Library/Application S
 The app skips known sensitive markers and common password managers. Other apps and browsers can copy unmarked secrets. Pause recording before copying sensitive material and add exclusions under **Settings → Privacy**.
 
 Clearing unpinned history keeps your pins and the system clipboard. To remove a sensitive clip, delete it from History, then replace the system clipboard by copying something harmless. Deleting a clip does not remove copies already pasted into other apps.
+
+## Direct dictation imports
+
+Mikrofon can send a completed dictation, its time, and a turn identifier through a local pipe to the Clipdeck executable. No transcript travels in a URL, command argument, or distributed notification. The input is limited to a 1 MiB binary property list. The importer accepts text records only and leaves the system clipboard alone.
+
+Clipdeck rejects imports before initial setup, while recording is paused, or when Mikrofon is excluded. Direct imports are pinned in **Microphone** and follow normal pin retention. They can include sensitive speech. Delete individual pins to remove them.
