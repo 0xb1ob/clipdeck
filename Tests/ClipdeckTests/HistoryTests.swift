@@ -40,13 +40,15 @@ final class HistoryTests: XCTestCase {
         let db = try History()
         let text = String(repeating: "a", count: 3000) + " Résumé '100%'"
         let id = try db.save(Payload(text: text), from: .local)
-        try db.save(Payload(text: "Other"), from: .unknown)
+        try db.save(Payload(text: "Résumé '100%'"), from: .unknown)
+        try db.save(Payload(text: "Résumé '100x'"), from: .local)
+        try db.save(Payload(text: "Other '100%'"), from: .local)
         XCTAssertEqual(try db.clips(matching: "resume Clipdeck '100%'").map(\.id), [id])
-        XCTAssertThrowsError(try db.save(Payload(text: "Other"), from: .local, replacing: id))
+        XCTAssertThrowsError(try db.save(Payload(text: "Other '100%'"), from: .local, replacing: id))
         XCTAssertEqual(try db.payload(for: id).text, text)
         try db.save(Payload(text: "updated"), from: .local, replacing: id)
         XCTAssertEqual(try db.payload(for: id).text, "updated")
-        XCTAssertEqual(try db.clips().count, 2)
+        XCTAssertEqual(try db.clips().count, 4)
         try db.delete([id])
         XCTAssertThrowsError(try db.payload(for: id))
     }
@@ -79,7 +81,7 @@ final class HistoryTests: XCTestCase {
         }
         let reopened = try History(path: url.path)
         XCTAssertEqual(try reopened.boards().first?.name, "Work")
-        let clip = try XCTUnwrap(reopened.clips(matching: "space.txt").first)
+        let clip = try XCTUnwrap(reopened.clips(matching: "space.txt /tmp/a").first)
         XCTAssertEqual(clip.boardID, try reopened.boards().first?.id)
         XCTAssertEqual(try reopened.payload(for: clip.id), files)
     }

@@ -2,7 +2,7 @@ import Foundation
 import CryptoKit
 import ImageIO
 
-struct Origin: Codable, Equatable {
+struct Origin: Equatable {
     var name: String
     var bundleID: String
 
@@ -13,6 +13,15 @@ struct Origin: Codable, Equatable {
 enum Kind: String, CaseIterable, Identifiable {
     case text = "Text", link = "Link", image = "Image", files = "Files", color = "Color", code = "Code"
     var id: Self { self }
+    var isEditable: Bool { self != .files && self != .image }
+
+    var openTitle: String? {
+        switch self {
+        case .link: "Open Link"
+        case .files: "Show in Finder"
+        default: nil
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -50,11 +59,22 @@ struct Payload: Codable, Equatable {
     static let imageTypes = ["public.png", "public.jpeg", "public.tiff", "com.compuserve.gif", "public.heic"]
     static let maxBytes = 32 * 1024 * 1024
 
-    var imageData: Data? {
+    var imageRepresentation: (type: String, data: Data)? {
         for type in Self.imageTypes {
-            if let data = formats[type] { return data }
+            if let data = formats[type] { return (type, data) }
         }
         return nil
+    }
+
+    var imageData: Data? { imageRepresentation?.data }
+
+    static func thumbnail(_ data: Data, pixels: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: pixels,
+            kCGImageSourceCreateThumbnailWithTransform: true
+        ] as CFDictionary)
     }
 
     var kind: Kind {

@@ -14,7 +14,7 @@ extension Deck {
         if payload.files.count == 1, let url = payload.files.first {
             provider.registerObject(url as NSURL, visibility: .all)
             provider.suggestedName = url.lastPathComponent
-        } else if let image = payload.imageData, let type = Payload.imageTypes.first(where: { payload.formats[$0] != nil }) {
+        } else if let (type, image) = payload.imageRepresentation {
             provider.registerDataRepresentation(forTypeIdentifier: type, visibility: .all) { done in
                 done(image, nil)
                 return nil

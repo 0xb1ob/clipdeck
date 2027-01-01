@@ -1,19 +1,14 @@
 import AppKit
+import Combine
 import XCTest
 @testable import Clipdeck
 
 final class DeckTests: XCTestCase {
     @MainActor
     private func withDeck(_ test: (Deck, NSPasteboard) throws -> Void) throws {
-        let suite = "app.clipdeck.tests.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        let board = NSPasteboard.withUniqueName()
-        defer {
-            defaults.removePersistentDomain(forName: suite)
-            board.releaseGlobally()
-        }
-        let deck = Deck(history: try History(), clipboard: Clipboard(board), defaults: defaults)
-        try test(deck, board)
+        let fixture = try DeckFixture()
+        defer { fixture.close() }
+        try test(fixture.deck, fixture.board)
     }
 
     @MainActor
@@ -116,6 +111,60 @@ final class DeckTests: XCTestCase {
     }
 
     @MainActor
+    func testSwitchAndSavePublishOnlyTheFinalListWhenClearingBothFilters() async throws {
+        try withDeck { deck, _ in
+            // Keep an existing pin ahead of the saved clip so selecting the first row would be wrong.
+            let pin = try deck.history.save(Payload(text: "later"), from: .local, at: Date().addingTimeInterval(3600))
+            try deck.history.pin([pin])
+            try deck.history.save(Payload(text: "#BBE"), from: .local)
+            deck.query = "BBE"
+            deck.kind = .color
+            XCTAssertEqual(deck.focusedClip?.summary, "#BBE")
+
+            var updates: [[String]] = []
+            let observer = deck.$clips.dropFirst().sink { updates.append($0.map(\.summary)) }
+            defer { observer.cancel() }
+            deck.show(.pinned)
+            XCTAssertEqual(updates, [["later"]])
+            XCTAssertEqual(deck.focus, pin)
+            XCTAssertEqual(deck.query, "")
+            XCTAssertNil(deck.kind)
+
+            deck.query = "later"
+            deck.kind = .text
+            updates.removeAll()
+            XCTAssertTrue(deck.saveText("new entry", clip: nil))
+            XCTAssertEqual(updates, [["later", "new entry"]])
+            XCTAssertEqual(deck.focusedClip?.summary, "new entry")
+            XCTAssertEqual(deck.query, "")
+            XCTAssertNil(deck.kind)
+        }
+    }
+
+    @MainActor
+    func testOpenBoardByNameUsesFreshBoardsAndClearsFiltersOnce() async throws {
+        try withDeck { deck, _ in
+            deck.query = "no matches"
+            deck.kind = .image
+            try deck.history.save(Payload(text: "unrelated"), from: .local)
+            let board = try deck.history.saveBoard("microphone", color: 1)
+            let id = try deck.history.save(Payload(text: "dictated"), from: .local, pinTo: board)
+            XCTAssertTrue(deck.boards.isEmpty)
+            var changes = 0
+            let observation = deck.$clips.dropFirst().sink { _ in changes += 1 }
+            defer { observation.cancel() }
+            XCTAssertTrue(deck.show(boardNamed: "Microphone"))
+            XCTAssertEqual(changes, 1)
+            XCTAssertEqual(deck.collection, .board(board))
+            XCTAssertEqual(deck.clips.map(\.id), [id])
+            try deck.history.removeBoard(board)
+            XCTAssertTrue(deck.show(boardNamed: "Microphone"))
+            XCTAssertEqual(deck.collection, .history)
+            XCTAssertEqual(deck.clips.count, 2)
+        }
+    }
+
+    @MainActor
     func testCaptureEditPinAndClear() async throws {
         try withDeck { deck, board in
             board.clearContents()
@@ -124,7 +173,10 @@ final class DeckTests: XCTestCase {
             let id = try deck.history.save(clip, from: .unknown)
             deck.show()
             XCTAssertTrue(deck.saveBoard("My board", color: 1, board: nil, ids: [id]))
-            XCTAssertEqual(deck.focusedClip?.boardID, deck.boards.first?.id)
+            let created = try XCTUnwrap(deck.boards.first { $0.name == "My board" })
+            XCTAssertEqual(deck.collection, .board(created.id))
+            XCTAssertEqual(deck.focusedClip?.id, id)
+            XCTAssertEqual(deck.focusedClip?.boardID, created.id)
             XCTAssertTrue(deck.saveText("goodbye", clip: deck.focusedClip))
             deck.show()
             XCTAssertEqual(deck.clips.count, 1)

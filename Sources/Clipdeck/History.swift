@@ -173,7 +173,8 @@ final class History {
 
     private func store(_ payload: Payload, from origin: Origin, at date: Date,
                        replacing id: String?, pinTo board: String?, dictationID: UUID?) throws -> String {
-        guard !payload.plain.isEmpty || payload.imageData != nil else { throw HistoryError.invalid }
+        let plain = payload.plain
+        guard !plain.isEmpty || payload.imageData != nil else { throw HistoryError.invalid }
         let encoded = try PropertyListEncoder().encode(payload)
         guard encoded.count <= Payload.maxBytes else { throw HistoryError.tooLarge }
         let kind = payload.kind
@@ -182,7 +183,7 @@ final class History {
         let digest = dictationID.map { Data("mikrofon:\($0.uuidString)".utf8) } ?? payload.digest
         let summary = payload.files.isEmpty ? String(payload.text.prefix(2048)) :
             payload.files.prefix(8).map(\.lastPathComponent).joined(separator: "\n")
-        let search = [origin.name, kind.rawValue, payload.plain].joined(separator: " ").searchKey
+        let search = [origin.name, kind.rawValue, plain].joined(separator: " ").searchKey
         let fields: [Value] = [.blob(digest), .number(date.timeIntervalSince1970), .text(origin.name),
                                 .text(origin.bundleID), .text(kind.rawValue), .text(summary), .text(payload.detail),
                                 .integer(encoded.count), .text(search), .blob(encoded)]

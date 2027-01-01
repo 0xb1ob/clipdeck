@@ -51,7 +51,21 @@ final class DictationImportTests: XCTestCase {
         let encoder = PropertyListEncoder()
         XCTAssertEqual(try read(encoder.encode(item)), item)
         XCTAssertThrowsError(try read(Data("example".utf8)))
-        XCTAssertThrowsError(try read(Data(repeating: 0, count: DictationImport.maxBytes + 1)))
+        let limit = 1_048_576
+        func record(_ characters: Int) -> DictationImport {
+            DictationImport(id: item.id, date: item.date, text: String(repeating: "x", count: characters))
+        }
+        // Measure binary plist overhead with the same string length encoding as the boundary cases.
+        let overhead = try encoder.encode(record(limit)).count - limit
+        let largest = record(limit - overhead)
+        let accepted = try encoder.encode(largest)
+        XCTAssertEqual(accepted.count, limit)
+        XCTAssertEqual(try read(accepted), largest)
+        let oversized = try encoder.encode(record(limit - overhead + 1))
+        XCTAssertEqual(oversized.count, limit + 1)
+        XCTAssertThrowsError(try read(oversized)) { error in
+            guard case HistoryError.tooLarge = error else { return XCTFail("Unexpected error \(error)") }
+        }
         XCTAssertThrowsError(try read(encoder.encode(DictationImport(id: UUID(), date: Date(), text: " \n"))))
         encoder.outputFormat = .xml
         XCTAssertThrowsError(try read(encoder.encode(item)))

@@ -67,6 +67,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             deck = Deck(history: history, clipboard: Clipboard(sandboxBoard ?? .general),
                         defaults: defaults, demo: demo)
             deck.controller = self
+            deck.onDelivery = { [weak self] change, paste in
+                self?.finishDelivery(change: change, paste: paste)
+            }
         } catch {
             let alert = NSAlert(error: error)
             alert.messageText = "Clipdeck couldn't open its history"
@@ -107,12 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func showMicrophone() {
         guard !detailPanel.isVisible, !modal else { return }
-        showShelf()
-        if let board = deck.boards.first(where: { $0.name.caseInsensitiveCompare("Microphone") == .orderedSame }) {
-            deck.show(.board(board.id))
-        } else {
-            deck.report("Microphone appears after your first saved dictation.")
-        }
+        showShelf(boardNamed: "Microphone")
     }
 
     @objc private func dictationImported(_ notification: Notification) {
@@ -215,18 +213,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func tick() {
         if detailPanel.isVisible || shelf.isVisible { updatePermissions() }
-        if Date().timeIntervalSince(lastPruned) > 900 {
+        pollHistory(refresh: true)
+    }
+
+    private func pollHistory(refresh: Bool) {
+        let pruning = Date().timeIntervalSince(lastPruned) > 900
+        if pruning {
             deck.perform { try deck.history.prune() }
             lastPruned = Date()
-            deck.refresh()
         }
-        guard !deck.paused, deck.clipboard.hasChanged else { return }
-        let app = NSWorkspace.shared.frontmostApplication
-        let origin = Origin(name: app?.localizedName ?? "Clipboard", bundleID: app?.bundleIdentifier ?? "")
-        deck.perform {
-            guard let id = try deck.capture(from: origin, playSound: playCopySound) else { return }
-            if shelf.isVisible { deck.refresh(preferred: id) }
+        var captured: String?
+        if !deck.paused, deck.clipboard.hasChanged {
+            let app = NSWorkspace.shared.frontmostApplication
+            let origin = Origin(name: app?.localizedName ?? "Clipboard", bundleID: app?.bundleIdentifier ?? "")
+            deck.perform { captured = try deck.capture(from: origin, playSound: playCopySound) }
         }
+        let preferred = shelf.isVisible ? captured : nil
+        if refresh && (pruning || preferred != nil) { deck.refresh(preferred: preferred) }
     }
 
     func playCopySound(_ choice: CopySound) {
@@ -246,17 +249,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         else { showShelf() }
     }
 
-    private func showShelf(reset: Bool = true) {
+    private func showShelf(boardNamed name: String? = nil) {
         pendingPaste?.cancel()
         guard let area = screen?.visibleFrame else { return }
-        if reset {
-            let app = NSWorkspace.shared.frontmostApplication
-            target = app?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? lastExternal : app
-            if !deck.demo { tick() }
-            deck.show()
-        } else {
-            deck.refresh()
+        let app = NSWorkspace.shared.frontmostApplication
+        target = app?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? lastExternal : app
+        if !deck.demo { pollHistory(refresh: false) }
+        if deck.show(boardNamed: name), let name, deck.activeBoard == nil {
+            deck.report("\(name) appears after your first saved dictation.")
         }
+        displayShelf(in: area)
+    }
+
+    private func displayShelf(in area: NSRect) {
         updatePermissions()
         let width = min(1550, area.width - 36)
         let frame = NSRect(x: area.midX - width / 2, y: area.minY + 14, width: width, height: 350)
@@ -270,6 +275,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         pendingPaste?.cancel()
         guard let area = screen?.visibleFrame else { return }
         if detail == nil { returnToShelf = shelf.isVisible }
+        if case .palette(let palette) = detail { palette.cancel() }
         detail = page
         shelf.orderOut(nil)
         updatePermissions()
@@ -277,6 +283,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         switch page {
         case .welcome: size = CGSize(width: 484, height: 482)
         case .preview: size = CGSize(width: 690, height: 474)
+        case .palette: size = CGSize(width: min(604, area.width - 24), height: min(494, area.height - 24))
         case .settings: size = CGSize(width: 524, height: 558)
         case .editor: size = CGSize(width: 564, height: 368)
         case .board: size = CGSize(width: 392, height: 242)
@@ -294,15 +301,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         detailPanel.makeKeyAndOrderFront(nil)
     }
 
-    func closeDetail() {
+    func closeDetail(shelfUpdated: Bool = false) {
         let show = returnToShelf
         dismissAll()
-        if show { showShelf(reset: false) }
+        guard show, let area = screen?.visibleFrame else { return }
+        pendingPaste?.cancel()
+        if !shelfUpdated { deck.refresh() }
+        displayShelf(in: area)
     }
 
     private func dismissAll() {
         focusAtEnd = false
         returnToShelf = false
+        if case .palette(let palette) = detail { palette.cancel() }
         detail = nil
         shelf.orderOut(nil)
         detailPanel.orderOut(nil)
@@ -331,7 +342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
-    func finishDelivery(change: Int, paste: Bool) {
+    private func finishDelivery(change: Int, paste: Bool) {
         pendingPaste?.cancel()
         let destination = target
         dismissAll()
@@ -466,19 +477,45 @@ extension AppDelegate {
         let field = NSApp.keyWindow?.firstResponder as? NSTextView
         if shelf.isKeyWindow { placeSearchCaret() }
         if command && key == "q" { quit(); return true }
-        if field != nil && command {
+        let enter = code == kVK_Return || code == kVK_ANSI_KeypadEnter
+        if flags == .command && key == "k" {
+            if case .preview(let clip, _) = detail { deck.openCommands([clip]); return true }
+            if detail == nil { deck.openCommands(deck.selected); return true }
+        }
+        if case .palette(let palette) = detail {
+            if field?.hasMarkedText() == true { return false }
+            if code == kVK_Escape { palette.back(); return true }
+            if flags == .command && key == "s", let instruction = palette.instructionToSave {
+                palette.toggleSaved(instruction)
+                return true
+            }
+            if palette.stage == .review {
+                if enter && flags == .command { palette.deliver(copyOnly: false); return true }
+                if key == "c" && flags == .command && (field?.selectedRange().length ?? 0) == 0 {
+                    palette.deliver(copyOnly: true)
+                    return true
+                }
+            } else if flags.isEmpty {
+                if enter { palette.choose(palette.index); return true }
+                if code == kVK_UpArrow || code == kVK_DownArrow {
+                    palette.move(code == kVK_UpArrow ? -1 : 1)
+                    return true
+                }
+            }
+        }
+        if let field, command {
             switch key {
-            case "a": field?.selectAll(nil)
-            case "c": field?.copy(nil)
-            case "v": field?.paste(nil)
-            case "x": field?.cut(nil)
-            case "z": if shift { field?.undoManager?.redo() } else { field?.undoManager?.undo() }
+            case "a": field.selectAll(nil); return true
+            case "c": field.copy(nil); return true
+            case "v": field.paste(nil); return true
+            case "x": field.cut(nil); return true
+            case "z":
+                if shift { field.undoManager?.redo() } else { field.undoManager?.undo() }
+                return true
             default: break
             }
-            if ["a","c","v","x","z"].contains(key) { return true }
         }
 
-        let enter = code == kVK_Return || code == kVK_ANSI_KeypadEnter
         if let detail {
             if code == kVK_Escape || (command && key == "w") {
                 if case .welcome = detail { quit() } else { closeDetail() }
@@ -486,7 +523,7 @@ extension AppDelegate {
             }
             if case .preview(let item, _) = detail {
                 if code == kVK_Space { closeDetail(); return true }
-                if enter || (command && key == "c" && field == nil) {
+                if enter || (command && key == "c") {
                     deck.deliver([item], plain: shift, copyOnly: !enter)
                     return true
                 }

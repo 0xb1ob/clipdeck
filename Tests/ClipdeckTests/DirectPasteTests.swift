@@ -7,14 +7,9 @@ final class DirectPasteTests: XCTestCase {
     @MainActor
     func testPasteSelectedHistoryItemAfterDelayedFocusReturn() async throws {
         _ = NSApplication.shared
-        let board = NSPasteboard.withUniqueName()
-        let suite = "app.clipdeck.test.\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer {
-            board.releaseGlobally()
-            defaults.removePersistentDomain(forName: suite)
-        }
-        let deck = Deck(history: try History(), clipboard: Clipboard(board), defaults: defaults)
+        let fixture = try DeckFixture()
+        defer { fixture.close() }
+        let deck = fixture.deck, board = fixture.board
         XCTAssertTrue(deck.pasteOnReturn)
         XCTAssertEqual(deck.actionTitle, "Paste")
         XCTAssertTrue(deck.saveText("selected", clip: nil))

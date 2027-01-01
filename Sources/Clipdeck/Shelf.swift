@@ -145,7 +145,7 @@ struct Shelf: View {
                 .font(.system(size: 30, weight: .light)).foregroundStyle(Color.lavender)
             Text(title).font(.system(size: 18, weight: .semibold))
             if filtering {
-                Button("Clear search and filters") { deck.query = ""; deck.kind = nil }.buttonStyle(.link)
+                Button("Clear search and filters") { deck.clearFilters() }.buttonStyle(.link)
             } else if deck.paused && history {
                 Button("Resume Recording") { deck.paused = false }.buttonStyle(PrimaryButton())
             } else {
@@ -192,9 +192,15 @@ struct Shelf: View {
             }
             Spacer(minLength: 0)
             if let clip = deck.focusedClip {
-                if width > 1120 && deck.message == nil {
+                if width > 1230 && deck.message == nil {
                     HStack(spacing: 4) { KeyCap("←"); KeyCap("→"); Text("Navigate").foregroundStyle(.secondary) }
                 }
+                Button { deck.openCommands(deck.selected) } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                        if width > 720 { Text("Commands"); KeyCap("⌘K") }
+                    }.foregroundStyle(Color.lavender)
+                }.buttonStyle(.plain).help("AI Commands  ⌘K").accessibilityLabel("AI Commands")
                 if width > 860 {
                     hint("Space", "Preview") { deck.preview(clip) }
                     hint("⌘P", deck.selected.allSatisfy(\.pinned) ? "Unpin" : "Pin") { deck.togglePin(deck.selected) }
@@ -284,6 +290,7 @@ private struct Card: View {
         let ids = items.map(\.id)
         if deck.pasteOnReturn { Button("Paste") { deck.deliver(items) } }
         Button("Copy") { deck.deliver(items, copyOnly: true) }
+        Button("AI Commands…", systemImage: "sparkles") { deck.openCommands(items) }
         if !items.contains(where: { $0.kind == .image }) {
             Button("\(deck.actionTitle) as Plain Text") { deck.deliver(items, plain: true) }
         }
@@ -300,11 +307,11 @@ private struct Card: View {
         if items.count == 1 {
             Divider()
             Button("Preview") { deck.preview(clip) }
-            if clip.kind != .files && clip.kind != .image {
+            if clip.kind.isEditable {
                 Button("Edit Text…") { deck.edit(clip) }
             }
-            if clip.kind == .link || clip.kind == .files {
-                Button(clip.kind == .link ? "Open Link" : "Show in Finder") { deck.controller?.open(clip) }
+            if let title = clip.kind.openTitle {
+                Button(title) { deck.controller?.open(clip) }
             }
         }
         Divider()

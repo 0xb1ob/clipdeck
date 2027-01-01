@@ -51,7 +51,7 @@ struct Mark: View {
 
 struct KeyCap: View {
     let key: String
-    var dark = true
+    let dark: Bool
     init(_ key: String, dark: Bool = true) { self.key = key; self.dark = dark }
 
     var body: some View {
@@ -155,8 +155,9 @@ struct ClipBody: View {
             ZStack(alignment: .topLeading) {
                 switch clip.kind {
                 case .text:
+                    let short = clip.summary.count < 54
                     Text(clip.summary.trimmingCharacters(in: .whitespacesAndNewlines))
-                        .font(.system(size: clip.summary.count < 54 ? 18 : 14.5, weight: clip.summary.count < 54 ? .medium : .regular))
+                        .font(.system(size: short ? 18 : 14.5, weight: short ? .medium : .regular))
                         .lineSpacing(3).lineLimit(5).padding(.horizontal, 15).padding(.vertical, 12)
                 case .link:
                     let value = clip.summary.trimmingCharacters(in: .whitespacesAndNewlines)

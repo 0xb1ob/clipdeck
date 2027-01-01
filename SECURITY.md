@@ -21,3 +21,9 @@ Clearing unpinned history keeps your pins and the system clipboard. To remove a 
 Mikrofon can send a completed dictation, its time, and a turn identifier through a local pipe to the Clipdeck executable. No transcript travels in a URL, command argument, or distributed notification. The input is limited to a 1 MiB binary property list. The importer accepts text records only and leaves the system clipboard alone.
 
 Clipdeck rejects imports before initial setup, while recording is paused, or when Mikrofon is excluded. Direct imports are pinned in **Microphone** and follow normal pin retention. They can include sensitive speech. Delete individual pins to remove them.
+
+## AI Commands
+
+Clipdeck runs commands locally on request. Generative actions use a fresh on-device Apple Intelligence session with the selected clips and instruction. They have no external tools or cloud fallback. Similarity search compares local card summaries or image features without sending history to the language model. Translation may require downloading language files from Apple.
+
+Starred instructions are stored unencrypted in local app preferences, separately from history. Click the filled star to remove one. Avoid saving sensitive details in an instruction. Review results before pasting, especially when the original content came from someone else.

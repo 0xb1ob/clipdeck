@@ -55,6 +55,24 @@ Each finished dictation goes to the **Microphone** pinboard, even if you move th
 
 Clipdeck can receive pins with its shelf closed or when the menu bar app is quit. Pause recording or exclude Mikrofon under **Settings → Privacy** to block new imports. To stop saving them at the source, switch off **Save to Clipdeck** in Mikrofon. Pins stay in the local database until removed.
 
+### AI Commands
+
+In a build from the current source, select one or more cards and press **⌘K**. You can also click **Commands** on the shelf, right-click a card, or open commands from a preview.
+
+<img src="Docs/Commands.png" width="604" alt="Clipdeck’s command palette with a text clip selected and Improve writing highlighted">
+
+1. Type a command name or an instruction such as “Turn these notes into a short project update.” Press **↑** or **↓** to choose a row and **Return** to run it. Click the star or press **⌘S** to save or remove a custom instruction.
+2. Review the editable result. Check names and numbers carefully. AI can make mistakes even when the result is valid JSON.
+3. Press **⌘Return** to paste (or copy when direct paste is off). **⌘C** copies the result when no text is selected. **Esc** cancels a request or goes back. The original cards stay unchanged.
+
+Commands adapt to the selection. Try extracting text from screenshots, comparing similar clips, converting colors to RGB or combining several clips in shelf order. File cards contribute names only. Clipdeck never opens files or follows links for commands.
+
+**Summarize** uses the source language when it can identify one confidently and retries once if the output switches languages. For short or multilingual selections, you can specify a language in a custom instruction. **Extract text from image** uses a fast reading when the higher-accuracy pass is slow. Double-check punctuation, codes and numbers before pasting. Summary and image processing time out after 25 seconds.
+
+Writing, summaries, action items, JSON conversion and custom instructions use the on-device Apple Intelligence model on macOS 26 or later. Describing images requires macOS 27. Older builds with text AI use recognized text for image input. Translation requires macOS 15 or later and may prompt for language downloads. Where supported, you can choose Apple Intelligence instead of downloading language files. Text recognition and similar-clip search work without Apple Intelligence.
+
+Requests run only when you ask. A command accepts up to 32 cards, 64 MiB of input and 64 KiB of text. The model’s own context limit can be smaller. **Find similar clips** compares a single card with local history using text summaries or the 50 most recent other images. Pick a match to select it on the shelf.
+
 ## Shortcuts
 
 | Keys | Action |
@@ -65,6 +83,7 @@ Clipdeck can receive pins with its shelf closed or when the menu bar app is quit
 | ⌘← / ⌘→ | Switch boards |
 | ⌘F / Tab | Focus search / switch between search and cards |
 | Space | Preview the selected card |
+| ⌘K | Open AI Commands for the selection or preview |
 | Return / ⇧Return | Paste / paste as plain text |
 | ⌘1 through ⌘9 | Use a numbered card immediately. Add Shift for plain text |
 | ⌘C | Copy only |
@@ -110,7 +129,7 @@ Use the same development identity across builds to keep a stable [code signing r
 
 ## Build from source
 
-Install Xcode with the macOS 15.4 SDK or newer.
+Install Xcode with the macOS 15.4 SDK or newer. Use Xcode 26 or later to build with text AI, or Xcode 27 or later for image understanding. The deployment target remains macOS 14.
 
 ```sh
 git clone https://github.com/0xb1ob/clipdeck.git

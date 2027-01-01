@@ -15,6 +15,7 @@ enum Detail {
     case welcome
     case settings
     case preview(Clip, Payload)
+    case palette(CommandPalette)
     case editor(Clip?, String)
     case board(Board?, [String])
 }
@@ -26,6 +27,7 @@ final class Deck: ObservableObject {
     let defaults: UserDefaults
     let demo: Bool
     weak var controller: AppDelegate?
+    var onDelivery: ((_ change: Int, _ paste: Bool) -> Void)?
 
     @Published private(set) var boards: [Board] = []
     @Published private(set) var clips: [Clip] = []
@@ -33,8 +35,15 @@ final class Deck: ObservableObject {
     @Published private(set) var selection = Set<String>()
     @Published private(set) var focus: String?
     private var anchor: String?
-    @Published var query = "" { didSet { if oldValue != query { refresh(reset: true) } } }
-    @Published var kind: Kind? { didSet { if oldValue != kind { refresh(reset: true) } } }
+    @Published private var filters: (query: String, kind: Kind?) = ("", nil)
+    var query: String {
+        get { filters.query }
+        set { if query != newValue { filters.query = newValue; refresh(reset: true) } }
+    }
+    var kind: Kind? {
+        get { filters.kind }
+        set { if kind != newValue { filters.kind = newValue; refresh(reset: true) } }
+    }
     @Published var searchFocused = false
     @Published var paused: Bool {
         didSet {
@@ -79,7 +88,8 @@ final class Deck: ObservableObject {
         self.clipboard = clipboard
         self.defaults = defaults
         self.demo = demo
-        defaults.register(defaults: ["count": 500, "days": 0, "direct": true, "soundOnCopy": true])
+        let initial = Retention()
+        defaults.register(defaults: ["count": initial.count, "days": initial.days, "direct": true, "soundOnCopy": true])
         retention = Retention(count: defaults.integer(forKey: "count"), days: defaults.integer(forKey: "days"))
         paused = defaults.bool(forKey: "paused")
         direct = defaults.bool(forKey: "direct")
@@ -127,11 +137,17 @@ final class Deck: ObservableObject {
         return id
     }
 
-    func refresh(reset: Bool = false, preferred: String? = nil) {
+    @discardableResult
+    func refresh(reset: Bool = false, preferred: String? = nil, boardNamed name: String? = nil) -> Bool {
         perform {
             let oldIndex = clips.firstIndex { $0.id == focus } ?? 0
             boards = try history.boards()
-            if let id = activeBoard, !boards.contains(where: { $0.id == id }) { collection = .pinned }
+            if let name {
+                let board = boards.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+                collection = board.map { .board($0.id) } ?? .history
+            } else if let id = activeBoard, !boards.contains(where: { $0.id == id }) {
+                collection = .pinned
+            }
             clips = try history.clips(matching: query).filter { collection.includes($0) && (kind == nil || kind == $0.kind) }
             if let preferred, clips.contains(where: { $0.id == preferred }) { select(preferred); return }
             let visible = Set(clips.map(\.id))
@@ -146,12 +162,18 @@ final class Deck: ObservableObject {
         }
     }
 
-    func show(_ next: CollectionFilter = .history) {
+    @discardableResult
+    func show(_ next: CollectionFilter = .history, boardNamed name: String? = nil) -> Bool {
         collection = next
-        query = ""
-        kind = nil
         searchFocused = false
-        refresh(reset: true)
+        filters = ("", nil)
+        return refresh(reset: true, boardNamed: name)
+    }
+
+    @discardableResult
+    func clearFilters(preferred: String? = nil) -> Bool {
+        filters = ("", nil)
+        return refresh(reset: true, preferred: preferred)
     }
 
     func switchBoard(_ delta: Int) {
@@ -211,21 +233,23 @@ final class Deck: ObservableObject {
         refresh()
     }
 
+    @discardableResult
     func saveBoard(_ name: String, color: Int, board: Board?, ids: [String]) -> Bool {
         perform {
             let id = try history.saveBoard(name, color: color, id: board?.id ?? UUID().uuidString)
-            if !ids.isEmpty { try history.pin(ids, to: id) }
-            show(.board(id))
+            try history.pin(ids, to: id)
+            let refreshed = show(.board(id))
+            controller?.closeDetail(shelfUpdated: refreshed)
         }
     }
 
+    @discardableResult
     func saveText(_ text: String, clip: Clip?) -> Bool {
         perform {
             let id = try history.save(Payload(text: text), from: .local, replacing: clip?.id, pinTo: activeBoard)
             if collection == .pinned, clip == nil { try history.pin([id]) }
-            query = ""
-            kind = nil
-            refresh(preferred: id)
+            let refreshed = clearFilters(preferred: id)
+            controller?.closeDetail(shelfUpdated: refreshed)
         }
     }
 
@@ -234,9 +258,14 @@ final class Deck: ObservableObject {
         perform { controller?.present(.preview(item, try history.payload(for: item.id))) }
     }
 
+    func openCommands(_ items: [Clip]) {
+        guard !items.isEmpty else { return }
+        controller?.present(.palette(CommandPalette(deck: self, clips: items)))
+    }
+
     func edit(_ item: Clip?) {
         guard let item else { controller?.present(.editor(nil, "")); return }
-        guard item.kind != .image && item.kind != .files else { NSSound.beep(); return }
+        guard item.kind.isEditable else { NSSound.beep(); return }
         perform { controller?.present(.editor(item, try history.payload(for: item.id).text)) }
     }
 
@@ -244,12 +273,7 @@ final class Deck: ObservableObject {
         let key = clip.id as NSString
         if let cached = thumbnails.object(forKey: key) { return cached }
         guard let data = try? history.payload(for: clip.id).imageData,
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceThumbnailMaxPixelSize: 640,
-                kCGImageSourceCreateThumbnailWithTransform: true
-              ] as CFDictionary) else { return nil }
+              let cg = Payload.thumbnail(data, pixels: 640) else { return nil }
         let image = NSImage(cgImage: cg, size: .zero)
         thumbnails.setObject(image, forKey: key)
         return image
@@ -258,10 +282,13 @@ final class Deck: ObservableObject {
     func deliver(_ items: [Clip], plain: Bool = false, copyOnly: Bool = false) {
         guard !items.isEmpty else { return }
         perform {
-            let payloads = try items.map { try history.payload(for: $0.id) }
-            let change = try clipboard.write(payloads, plain: plain)
-            if demo { report("Demo copy saved to a private clipboard."); return }
-            controller?.finishDelivery(change: change, paste: pasteOnReturn && !copyOnly)
+            try deliverPayloads(items.map { try history.payload(for: $0.id) }, plain: plain, copyOnly: copyOnly)
         }
+    }
+
+    func deliverPayloads(_ payloads: [Payload], plain: Bool, copyOnly: Bool) throws {
+        let change = try clipboard.write(payloads, plain: plain)
+        if demo { report("Demo copy saved to a private clipboard."); return }
+        onDelivery?(change, pasteOnReturn && !copyOnly)
     }
 }

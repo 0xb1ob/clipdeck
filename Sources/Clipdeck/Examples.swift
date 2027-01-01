@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Sample content is only used with --demo and never written to the real history database.
+/// Demo mode and tests populate isolated histories so sample clips stay out of the user's database.
 enum Examples {
     @MainActor static func populate(_ history: History) throws {
         let design = try history.saveBoard("Design", color: 1)

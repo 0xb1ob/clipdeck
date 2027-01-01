@@ -22,6 +22,7 @@ Demo mode uses sample cards, a private pasteboard, in-memory history and separat
 | Capture, exclusions and clipboard formats | `Clipboard.swift`, `Clip.swift` |
 | SQLite, retention and pinboards | `History.swift` |
 | Search, selection and card actions | `Deck.swift` |
+| AI Commands, on-device processing and comparison | `CommandPalette.swift`, `PaletteView.swift`, `ClipCommands.swift`, `SimilarClips.swift` |
 | Menu bar, windows, shortcut and delivery | `AppDelegate.swift`, `HotKey.swift`, `DirectPaste.swift` |
 | Shelf, previews, settings and dragging | `Shelf.swift`, `Details.swift`, `Style.swift`, `Drag.swift` |
 | Demo content | `Examples.swift` |
@@ -33,7 +34,9 @@ Demo mode uses sample cards, a private pasteboard, in-memory history and separat
 - Check that pausing, exclusions and pinned retention still behave as expected when changing storage or capture.
 - Use synthetic data in screenshots and bug reports. Follow [the security policy](SECURITY.md) for suspected vulnerabilities.
 
-To regenerate the README screenshot from the demo shelf, run `CLIPDECK_PREVIEW="$PWD/Docs/Clipdeck.png" swift test --filter PreviewTests`. The icon in `Docs/Icon.png` comes from `.build/Clipdeck.iconset/icon_128x128@2x.png` after a build.
+To exercise the local model on a supported Mac, run `CLIPDECK_TEST_MODEL=1 swift test --filter testOnDeviceIntegration`. This optional test uses synthetic text and the demo screenshot.
+
+To regenerate the README images, run `CLIPDECK_PREVIEW="$PWD/Docs/Clipdeck.png" CLIPDECK_PALETTE_PREVIEW="$PWD/Docs/Commands.png" swift test --filter PreviewTests`. The icon in `Docs/Icon.png` comes from `.build/Clipdeck.iconset/icon_128x128@2x.png` after a build.
 
 ## Package a beta
 

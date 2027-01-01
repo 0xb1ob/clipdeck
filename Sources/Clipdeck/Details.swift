@@ -1,6 +1,5 @@
 import SwiftUI
 import ServiceManagement
-import ApplicationServices
 
 struct DetailView: View {
     @ObservedObject var deck: Deck
@@ -12,6 +11,7 @@ struct DetailView: View {
             case .welcome: Welcome(deck: deck)
             case .settings: SettingsView(deck: deck)
             case .preview(let clip, let payload): PreviewView(deck: deck, clip: clip, payload: payload)
+            case .palette(let palette): PaletteView(palette: palette)
             case .editor(let clip, let text): TextForm(deck: deck, clip: clip, text: text)
             case .board(let board, let ids):
                 BoardForm(deck: deck, board: board, ids: ids, name: board?.name ?? "",
@@ -101,8 +101,7 @@ private struct Welcome: View {
 private struct SettingsView: View {
     @ObservedObject var deck: Deck
     @State private var tab = 0
-    @State private var launch = SMAppService.mainApp.status == .enabled
-    @State private var launchApproval = SMAppService.mainApp.status == .requiresApproval
+    @State private var loginStatus = SMAppService.mainApp.status
 
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
@@ -164,8 +163,8 @@ private struct SettingsView: View {
                 }
             }
             .disabled(!deck.soundOnCopy || deck.demo)
-            Toggle("Launch at login", isOn: Binding(get: { launch }, set: setLogin)).disabled(deck.demo)
-            if launchApproval {
+            Toggle("Launch at login", isOn: Binding(get: { loginStatus == .enabled }, set: setLogin)).disabled(deck.demo)
+            if loginStatus == .requiresApproval {
                 Button("Review Login Items…") { SMAppService.openSystemSettingsLoginItems() }
             }
             if deck.denied {
@@ -193,8 +192,7 @@ private struct SettingsView: View {
             if enabled { try SMAppService.mainApp.register() }
             else { try SMAppService.mainApp.unregister() }
         } catch { deck.report(error.localizedDescription) }
-        launch = SMAppService.mainApp.status == .enabled
-        launchApproval = SMAppService.mainApp.status == .requiresApproval
+        loginStatus = SMAppService.mainApp.status
     }
 
     @ViewBuilder private var privacy: some View {
@@ -237,7 +235,7 @@ private struct SettingsView: View {
             ("Show or hide Clipdeck", deck.shortcut.rawValue), ("Find clips", "⌘F"), ("Navigate", "←   →"),
             ("Change pinboard", "⌘←   ⌘→"), ("Select a range", "⇧←   ⇧→"), ("Preview", "Space"),
             (deck.actionTitle, "Return"), ("Plain text", "⇧Return"), ("Quick " + deck.actionTitle.lowercased(), "⌘1 – ⌘9"),
-            ("Copy only", "⌘C"), ("Pin or unpin", "⌘P"), ("Edit text", "⌘E"), ("New text", "⌘N"),
+            ("AI Commands", "⌘K"), ("Copy only", "⌘C"), ("Pin or unpin", "⌘P"), ("Edit text", "⌘E"), ("New text", "⌘N"),
             ("New pinboard", "⇧⌘N"), ("Open link or reveal file", "⌘O"), ("Delete selection", "⌫"),
             ("Pause or resume", "⌘T"), ("Settings", "⌘,"), ("Dismiss", "Esc")
         ]
@@ -284,10 +282,11 @@ private struct PreviewView: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.16))
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             HStack {
-                if clip.kind == .files || clip.kind == .link {
-                    Button(clip.kind == .files ? "Show in Finder" : "Open Link") { deck.controller?.open(clip) }
+                if let title = clip.kind.openTitle {
+                    Button(title) { deck.controller?.open(clip) }
                 }
-                if clip.kind != .files && clip.kind != .image { Button("Edit Text…") { deck.edit(clip) } }
+                if clip.kind.isEditable { Button("Edit Text…") { deck.edit(clip) } }
+                Button("AI Commands…", systemImage: "sparkles") { deck.openCommands([clip]) }.help("AI Commands  ⌘K")
                 Spacer()
                 Button(deck.actionTitle) { deck.deliver([clip]) }.buttonStyle(PrimaryButton())
             }
@@ -311,9 +310,8 @@ private struct TextForm: View {
                 Text("Saved as plain text").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { deck.controller?.closeDetail() }.buttonStyle(.plain)
-                Button("Save") {
-                    if deck.saveText(text, clip: clip) { deck.controller?.closeDetail() }
-                }.buttonStyle(PrimaryButton()).keyboardShortcut("s").disabled(text.isEmpty)
+                Button("Save") { deck.saveText(text, clip: clip) }
+                    .buttonStyle(PrimaryButton()).keyboardShortcut("s").disabled(text.isEmpty)
             }
         }.padding(22).onAppear { focused = true }
     }
@@ -351,6 +349,6 @@ private struct BoardForm: View {
     }
 
     private func save() {
-        if deck.saveBoard(String(name.prefix(36)), color: color, board: board, ids: ids) { deck.controller?.closeDetail() }
+        deck.saveBoard(String(name.prefix(36)), color: color, board: board, ids: ids)
     }
 }
